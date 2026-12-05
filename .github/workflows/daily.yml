@@ -1,0 +1,58 @@
+name: 每日更新镜像
+
+on:
+  schedule:
+    # 每天 09:00 (Asia/Shanghai) = 01:00 UTC
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "忽略变化检测，强制重建"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-mirror
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      # 只打 6 次列表接口，和 state/snapshot.json 比对；无变化直接结束
+      - name: 检查接口是否有变化
+        id: check
+        env:
+          FORCE: ${{ inputs.force }}
+        run: node check.mjs
+
+      - name: 安装依赖（sharp，用于 GIF→WebP）
+        if: steps.check.outputs.changed == 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: 抓取并重新生成
+        if: steps.check.outputs.changed == 'true'
+        run: node build.mjs
+
+      - name: 提交变更
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "无变化，不提交"
+          else
+            git commit -m "chore: 每日更新 $(TZ=Asia/Shanghai date +%Y-%m-%d)"
+            git push
+          fi

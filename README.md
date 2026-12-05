@@ -63,6 +63,22 @@ msedge --headless --disable-gpu --user-data-dir=%TEMP%\p --virtual-time-budget=1
 
 `build.mjs` 把接口数据填进这两个外壳，剥掉全部 `<script>`（否则 Vue 会重新拉数据覆盖注入内容），协议相对地址补成 `https://`，改 UTF-8 输出。
 
+## 每日自动更新（有变化才构建）
+
+GitHub Actions 每天 09:00（北京时间）跑一次，但**先只调 6 次列表接口**比对 `state/snapshot.json`：
+
+- 签名没变 → 直接结束，不装依赖、不下载图片、不提交（约 10 秒）
+- 签名变了 → 才 `npm ci` + 全量构建 + 提交，Pages 随之重建
+
+签名的内容是每个标签页的 `[id, 标题, 发布时间]`，任何一条新增/改标题/调顺序都会触发。
+
+```bash
+node check.mjs     # 只查变化，0.7 秒，无需依赖
+node build.mjs     # 全量构建（会写回 state/snapshot.json）
+```
+
+手动强制重建：Actions 页点 Run workflow 并勾选 `force`。
+
 ## 重新生成
 
 ```powershell
@@ -70,7 +86,7 @@ cd hyrz-page
 node build.mjs
 ```
 
-零依赖，Node 18+（用到内置 `fetch`）。
+正文配图需要 `sharp`（`npm ci`）；只改外壳样式则不需要。
 
 ## 说明
 

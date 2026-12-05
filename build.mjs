@@ -1,44 +1,14 @@
 // 列表 + 正文全部来自官网 JSON 接口；外壳来自 Edge --dump-dom 抓到的已渲染官方 DOM
 // （official_dom.html = 列表页，detail_dom.html = 正文页）
 // 用法：node build.mjs
-import { writeFileSync, readFileSync, existsSync, readdirSync } from 'node:fs';
-
-const BASE = 'https://apps.game.qq.com/wmp/v3.1/';
-const HEADERS = {
-  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36',
-  'Referer': 'https://hyrz.qq.com/web202003/newsList.html',
-};
-
-const TABS = [
-  { file: 'index', text: '最新',   tagId: 18807,  pagesize: 10, layout: 'text',  tag: 'first' },
-  { file: 'tab1',  text: '公告',   tagId: 18812,  pagesize: 9,  layout: 'text',  tag: 'fixed' },
-  { file: 'tab2',  text: '攻略',   tagId: 18808,  pagesize: 10, layout: 'text',  tag: 'fixed' },
-  { file: 'tab3',  text: '赛事',   tagId: 18813,  pagesize: 10, layout: 'text',  tag: 'match' },
-  { file: 'tab4',  text: '视频',   tagId: 18806,  pagesize: 12, layout: 'video', tag: 'fixed' },
-  { file: 'tab5',  text: '体验服', tagId: 138135, pagesize: 10, layout: 'text',  tag: 'fixed' },
-];
+import { writeFileSync, readFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs';
+import { TABS, getJSON, list, signature } from './api.mjs';
 
 const TAG_TEXT = { 18808: '攻略', 18812: '公告', 18813: '活动' };
 const esc = (s = '') => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-async function getJSON(url) {
-  const res = await fetch(url, { headers: HEADERS });
-  const json = JSON.parse((await res.text()).replace(/^\uFEFF/, ''));
-  if (json.status === -2) return null;
-  if (json.status !== 0) throw new Error(`API status=${json.status} ${url}`);
-  return json.msg;
-}
-
-async function list(tab) {
-  const p1 = tab.layout === 'video' ? 'searchKeywordsList'
-    : tab.tagId === 18813 ? 'searchKeywordsList' : 'searchNewsKeywordsList';
-  const url = `${BASE}?p0=25&p1=${p1}&page=1&pagesize=${tab.pagesize}` +
-    `&order=sIdxTime&r0=cors&r1=NewsObj&type=iTag&id=${tab.tagId}&source=web_ingame`;
-  return (await getJSON(url)) || { result: [], totalpage: 0 };
-}
-
 async function article(aid) {
-  return getJSON(`${BASE}public/searchNews.php?p0=25&p1=1&source=web_ingame&id=${aid}`);
+  return getJSON(`https://apps.game.qq.com/wmp/v3.1/public/searchNews.php?p0=25&p1=1&source=web_ingame&id=${aid}`);
 }
 
 // 找到 openIdx 处开始的那个 <div> 元素真正闭合的位置
@@ -163,4 +133,8 @@ writeFileSync(new URL('tab0.html', import.meta.url), first, 'utf8');
 const { localizeAll } = await import('./localize.mjs');
 const htmlFiles = readdirSync('.').filter((f) => f.endsWith('.html') && !f.includes('_dom')).sort();
 await localizeAll(htmlFiles);
+
+// 记住这次抓到的接口签名，下次 check.mjs 用它判断有没有变化
+mkdirSync('state', { recursive: true });
+writeFileSync('state/snapshot.json', signature(data));
 console.error('done');
