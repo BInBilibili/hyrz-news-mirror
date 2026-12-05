@@ -56,7 +56,7 @@ function elementEnd(html, openIdx) {
 function fixUrls(html) {
   return html
     // 微信图床按 Referer 防盗链，github.io 会被拦成“未经允许不可引用”，去掉 Referer 即可
-    .replace(/<head([^>]*)>/i, '<head$1><meta name="referrer" content="no-referrer" />')
+    .replace(/<head([^>]*)>/i, '<head$1><meta name="referrer" content="no-referrer" /><link rel="icon" href="favicon.ico" />')
     .replace(/<img\b(?![^>]*referrerpolicy)/gi, '<img referrerpolicy="no-referrer"')
     .replace(/<script[\s\S]*?<\/script>/gi, '')
     .replace(/<meta[^>]*charset=[^>]*>/i, '<meta charset="utf-8" />')
