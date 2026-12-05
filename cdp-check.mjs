@@ -74,7 +74,7 @@ for (const url of URLS) {
   ws.onmessage = (ev) => { const msg = JSON.parse(ev.data); if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg.result); pending.delete(msg.id); } onEvt(msg); };
 
   await send('Page.navigate', { url });
-  await sleep(9000);
+  await sleep(15000);
 
   const all = [...reqs.values()];
   const byHost = {};
