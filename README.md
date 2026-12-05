@@ -2,9 +2,18 @@
 
 把 <https://hyrz.qq.com/web202003/newsList.html> 的列表页和正文页，用官网自己调用的 JSON 接口取数据、套官网自己的 CSS 还原成纯静态页。
 
-样式、图片、字体、正文配图全部下载进 `assets/`（904 个文件，599 MB），**页面打开后只向 GitHub 请求，不访问任何腾讯/微信域名**。
+样式、图片、字体、正文配图全部下载进 `assets/`（743 个文件，507 MB），**页面打开后只向 GitHub 请求，不访问任何腾讯/微信域名**。
 
-> 正文里的 GIF 动图原始体积 1.36 GB，构建时用 sharp 自动转成动画 WebP（质量 70，约 1/3.5），所以仓库能压到 599 MB，在 GitHub Pages 单站 1 GB 上限内。
+> 正文里的 GIF 动图原始体积 1.36 GB，构建时用 sharp 自动转成动画 WebP（质量 70，约 1/3.5）；资源按「内容哈希」命名并做去重，所以能压到 507 MB，在 GitHub Pages 单站 1 GB 上限内。
+
+## 怎么验证「零外链」
+
+```bash
+node scan.mjs                  # 静态：扫所有 HTML/CSS 里会触发请求的绝对 URL
+node cdp-check.mjs <url>       # 动态：用 CDP 抓页面真实发出的每个网络请求
+```
+
+`cdp-check.mjs` 会打印每个域名的请求数，并单独列出「非 github.io 请求」和「本域 4xx/5xx」。当前结果：非 github.io 请求 0 条。
 
 ## 在线看
 

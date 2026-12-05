@@ -1,6 +1,6 @@
 // 把页面依赖的外部资源（CSS / 图片 / 字体 / 正文图）全部下载进仓库，页面只向 github.io 请求
 // 大于 500KB 的 GIF 动图转成 WebP（体积约 1/8），其余原样保存
-import { writeFileSync, readFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
 const UA = {
@@ -27,11 +27,31 @@ function extOf(type, url) {
 }
 
 const mapped = new Map(); // 原始 URL -> 本地相对路径
-const existing = new Set(); // 已经下载过的文件名（按 URL hash 前缀命中，省掉重复下载）
+const contentIndex = new Map(); // sha1(内容)[:16] -> 文件名（同一张图只存一份）
+const stats = { manifestHit: 0, legacyHit: 0, fetched: 0, deduped: 0 };
+const imgFiles = new Set(); // assets/img 下的现有文件
+const MANIFEST = 'assets/manifest.json';
+const manifest = {}; // sha1(URL)[:16] -> 文件名（跨次构建记住 URL→文件，省掉重复下载）
+let manifestLoaded = false;
+
+function loadManifest() {
+  if (manifestLoaded) return;
+  manifestLoaded = true;
+  if (!existsSync(MANIFEST)) return;
+  Object.assign(manifest, JSON.parse(readFileSync(MANIFEST, 'utf8')));
+}
 
 function localOf(url) {
-  const h = hash(url);
-  for (const f of existing) if (f.startsWith(h + '.')) return `${DIR_IMG}/${f}`;
+  loadManifest();
+  const f = manifest[hash(url)];
+  if (f && existsSync(`${DIR_IMG}/${f}`)) return `${DIR_IMG}/${f}`;
+  return null;
+}
+
+// 旧版按 URL hash 命名的文件：认领它们，避免重新下载
+function legacyOf(url) {
+  const prefix = hash(url) + '.';
+  for (const f of imgFiles) if (f.startsWith(prefix)) return f;
   return null;
 }
 
@@ -52,7 +72,22 @@ async function download(url) {
   // HTML 里的 URL 是 &amp; 转义过的，取图要用解码后的
   const clean = url.replace(/&amp;/g, '&');
   const cache = localOf(clean);
-  if (cache) { mapped.set(url, cache); mapped.set(clean, cache); return cache; }
+  if (cache) { stats.manifestHit++; mapped.set(url, cache); mapped.set(clean, cache); return cache; }
+
+  // 旧文件认领：读它的内容哈希，登记进 manifest / contentIndex
+  const legacy = legacyOf(clean);
+  if (legacy) {
+    stats.legacyHit++;
+    const buf = readFileSync(`${DIR_IMG}/${legacy}`);
+    const ch = hash(buf);
+    const fname = contentIndex.get(ch) || legacy;
+    if (!contentIndex.has(ch)) contentIndex.set(ch, legacy);
+    manifest[hash(clean)] = fname;
+    const file = `${DIR_IMG}/${fname}`;
+    mapped.set(url, file);
+    mapped.set(clean, file);
+    return file;
+  }
 
   let res = null;
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -63,6 +98,7 @@ async function download(url) {
     } catch { if (attempt === 3) throw new Error('fetch failed'); await new Promise((r) => setTimeout(r, 400 * attempt)); }
   }
   if (!res || !res.ok) { mapped.set(url, url); return url; }
+  stats.fetched++;
   let buf = Buffer.from(await res.arrayBuffer());
   const type = (res.headers.get('content-type') || '').split(';')[0].trim();
   let ext = extOf(type, clean);
@@ -74,9 +110,17 @@ async function download(url) {
     } catch (e) { console.error('  ! gif->webp 失败，保留原图', clean.slice(-40), e.message); }
   }
 
-  const file = `${DIR_IMG}/${hash(clean)}${ext}`;
-  if (!existsSync(file)) writeFileSync(file, buf);
-  existing.add(hash(clean) + ext);
+  // 按「内容」命名：同一张图被不同 URL / 不同 query 引用时只存一份
+  const contentKey = hash(buf);
+  let fname = contentIndex.get(contentKey);
+  if (!fname) {
+    fname = `${contentKey}${ext}`;
+    writeFileSync(`${DIR_IMG}/${fname}`, buf);
+    imgFiles.add(fname);
+    contentIndex.set(contentKey, fname);
+  }
+  manifest[hash(clean)] = fname;
+  const file = `${DIR_IMG}/${fname}`;
   mapped.set(url, file);
   mapped.set(clean, file);
   return file;
@@ -105,7 +149,8 @@ async function css(url) {
 export async function localizeAll(files) {
   mkdirSync(DIR_CSS, { recursive: true });
   mkdirSync(DIR_IMG, { recursive: true });
-  for (const f of readdirSync(DIR_IMG)) existing.add(f);
+  loadManifest();
+  for (const f of readdirSync(DIR_IMG)) imgFiles.add(f);
 
   // 1. 收集
   const cssLinks = new Set();
@@ -115,7 +160,8 @@ export async function localizeAll(files) {
     const s = readFileSync(f, 'utf8');
     texts.set(f, s);
     for (const m of s.matchAll(/<link[^>]+href="(https?:\/\/[^"]+)"/g)) {
-      if (m[1].endsWith('.css') && LOCAL_HOSTS.test(new URL(m[1]).host)) cssLinks.add(m[1]);
+      // 注意 query string：ost.css?ran=0.123 之前就是漏在这
+      if (/\.css(\?|#|$)/i.test(m[1]) && LOCAL_HOSTS.test(new URL(m[1]).host)) cssLinks.add(m[1]);
     }
     for (const m of s.matchAll(/url\((['"]?)(https?:\/\/[^)'"]+)\1\)/g)) assets.add(m[2]);
     for (const m of s.matchAll(/(?:data-)?src="(https?:\/\/[^"]+)"/g)) assets.add(m[1]);
@@ -145,4 +191,60 @@ export async function localizeAll(files) {
     if (s !== orig) { writeFileSync(f, s); changed++; }
   }
   console.log(`本地资源：${mapped.size} 个（已改写 ${changed} 个页面）`);
+  console.log(`  命中 manifest ${stats.manifestHit} / 旧文件 ${stats.legacyHit} / 新下载 ${stats.fetched}`);
+
+  // 4. 删掉没人引用的图片（HTML 里是 assets/img/xxx，CSS 里是 ../img/xxx，两种都要认）
+  const used = new Set();
+  const scanUsed = (p, fromCss) => {
+    const t = readFileSync(p, 'utf8');
+    const re = fromCss ? /(?:\.\.\/img\/|assets\/img\/)([^"')\s>]+)/g : /assets\/img\/([^"')\s>]+)/g;
+    for (const m of t.matchAll(re)) used.add(m[1]);
+  };
+  for (const f of files) scanUsed(f, false);
+  for (const f of readdirSync(DIR_CSS)) scanUsed(`${DIR_CSS}/${f}`, true);
+  let pruned = 0, freed = 0;
+  for (const f of readdirSync(DIR_IMG)) {
+    if (used.has(f)) continue;
+    try {
+      freed += statSync(`${DIR_IMG}/${f}`).size;
+      unlinkSync(`${DIR_IMG}/${f}`);
+      pruned++;
+    } catch {}
+  }
+  if (pruned) console.log(`清理未引用图片 ${pruned} 个，回收 ${(freed / 1048576).toFixed(1)} MB`);
+
+  // 5. 内容级去重：同一张图被不同 URL 引用时只留一份
+  const byContent = new Map();
+  for (const name of used) {
+    let buf;
+    try { buf = readFileSync(`${DIR_IMG}/${name}`); } catch { continue; }
+    const ch = hash(buf);
+    if (!byContent.has(ch)) byContent.set(ch, []);
+    byContent.get(ch).push(name);
+  }
+  const rename = new Map();
+  let duped = 0, dupFreed = 0;
+  for (const names of byContent.values()) {
+    if (names.length < 2) continue;
+    names.sort();
+    for (const n of names.slice(1)) {
+      rename.set(n, names[0]);
+      try { dupFreed += statSync(`${DIR_IMG}/${n}`).size; unlinkSync(`${DIR_IMG}/${n}`); duped++; } catch {}
+    }
+  }
+  if (duped) {
+    for (const f of [...files, ...readdirSync(DIR_CSS).map((x) => `${DIR_CSS}/${x}`)]) {
+      let s = readFileSync(f, 'utf8');
+      const orig = s;
+      for (const [from, to] of rename) s = s.split(`assets/img/${from}`).join(`assets/img/${to}`);
+      if (s !== orig) writeFileSync(f, s);
+    }
+    for (const [k, v] of Object.entries(manifest)) if (rename.has(v)) manifest[k] = rename.get(v);
+    console.log(`内容去重：删除 ${duped} 个重复图片，回收 ${(dupFreed / 1048576).toFixed(1)} MB`);
+  }
+
+  // 6. 写 manifest（URL -> 文件，下次构建直接命中，不再下载）
+  const alive = {};
+  for (const [k, v] of Object.entries(manifest)) if (existsSync(`${DIR_IMG}/${v}`)) alive[k] = v;
+  writeFileSync(MANIFEST, JSON.stringify(alive));
 }

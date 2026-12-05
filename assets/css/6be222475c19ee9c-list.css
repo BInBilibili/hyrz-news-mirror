@@ -1,11 +1,11 @@
 .wrap {
-  background: url("../img/c9bae2ede4287717.jpg") no-repeat center 315px;
+  background: url("../img/ea5fc3d93653af2f.jpg") no-repeat center 315px;
   width: 100%;
   /* padding-bottom: 30px; */
 }
 .page-head-box {
   position: relative;
-  background: url("../img/e21afcfff93b8527.jpg") no-repeat center top;
+  background: url("../img/299b112c0931612b.jpg") no-repeat center top;
   width: 100%;
   height: 295px;
 }
@@ -22,7 +22,7 @@
   top: 135px;
   width: 149px;
   height: 34px;
-  background: url("../img/187b5131aca196d0.webp") no-repeat center;
+  background: url("../img/4ba53ea6342fb270.webp") no-repeat center;
 }
 .page-head-box .page-head .current-location {
   float: right;
@@ -78,7 +78,7 @@
   margin-left: -95px;
   width: 191px;
   height: 11px;
-  background: url("../img/a4f55be3a0ddcfe2.png") no-repeat center;
+  background: url("../img/5a29f49662a09ca5.png") no-repeat center;
 }
 .list-box .tab-list a {
   display: block;
@@ -116,12 +116,12 @@
   height: 30px;
   text-align: center;
   line-height: 30px;
-  background: url("../img/6340a6097a8473b9.png") no-repeat center;
+  background: url("../img/049ae3bedbad830a.png") no-repeat center;
   display: inline-block;
   vertical-align: middle;
 }
 .list-box .tab-content .list-item .item-tag.item-tag-first{
-  background: url("../img/7206470e6cad61dc.png") no-repeat center/cover;
+  background: url("../img/27fb736a67fc57cf.png") no-repeat center/cover;
   color: #ffffff;
 }
 .list-box .tab-content .list-item .item-title {
@@ -181,7 +181,7 @@
   margin: auto;
   width: 45px;
   height: 56px;
-  background: url("../img/da5c2608bda5ef80.webp") no-repeat center;
+  background: url("../img/c4cfbdc2c63b05dc.webp") no-repeat center;
 }
 .list-box .tab-content .list-item.video-item .video-box img {
   position: absolute;
@@ -233,10 +233,10 @@
   display: block;
   width: 57px;
   height: 56px;
-  background: url("../img/599c1f35ac3d15e5.png") no-repeat;
+  background: url("../img/407f0e5bb26bcef6.png") no-repeat;
 }
 .list-box .paging-box .paging-btn.btn-next {
-  background-image: url("../img/3b3fe68c54ca8bf8.png");
+  background-image: url("../img/df0f871f9dad49ce.png");
 }
 .list-box .paging-box .paging-info {
   display: inline-block;

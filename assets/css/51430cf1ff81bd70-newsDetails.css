@@ -1,13 +1,13 @@
 .wrap {
   position: relative;
-  background: url("../img/b06bedf88823e5e1.webp") repeat-y;
+  background: url("../img/c8065ad8ef143a4e.webp") repeat-y;
   background-size: 100% 10px;
   padding-bottom: 50px;
 }
 .wrap:before {
   position: absolute;
   content: '';
-  background: url("../img/6f1d5adbc255d954.webp") no-repeat center;
+  background: url("../img/4b6e05c3d02ae91c.webp") no-repeat center;
   background-size: 100% 732px;
   bottom: 0;
   left: 0;
@@ -21,7 +21,7 @@
 }
 .page-head-box {
   position: relative;
-  background: url("../img/e21afcfff93b8527.jpg") no-repeat center top;
+  background: url("../img/299b112c0931612b.jpg") no-repeat center top;
   width: 100%;
   height: 295px;
 }
@@ -38,7 +38,7 @@
   top: 135px;
   width: 149px;
   height: 34px;
-  background: url("../img/187b5131aca196d0.webp") no-repeat center;
+  background: url("../img/4ba53ea6342fb270.webp") no-repeat center;
 }
 .page-head-box .page-head .current-location {
   float: right;
@@ -170,7 +170,7 @@
   margin: auto;
   width: 45px;
   height: 56px;
-  background: url("../img/da5c2608bda5ef80.webp") no-repeat center;
+  background: url("../img/c4cfbdc2c63b05dc.webp") no-repeat center;
 }
 .video-detail .relation-box .relation-list .item-video-box img {
   position: absolute;
